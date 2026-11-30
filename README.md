@@ -63,8 +63,8 @@ dotnet test
 
 Needs [InstallForge](https://installforge.net) 1.6 or later.
 
-1. Run `.\prepare-release.ps1 <version>`. It sets `<Version>` in `Lalamachine.Desktop\Lalamachine.Desktop.csproj` and
-   turns the fragments in `changes\` into a new entry in `CHANGELOG`. Without a version it only shows what the entry
+1. Run `./prepare-release.sh <version>`. It sets `<Version>` in `Lalamachine.Desktop/Lalamachine.Desktop.csproj` and
+   turns the fragments in `changes/` into a new entry in `CHANGELOG`. Without a version it only shows what the entry
    would look like.
 2. Look it over and commit it.
 3. Run `.\build-release.ps1`. It publishes the app and builds `dist\lalamachine_<version>.exe`.
