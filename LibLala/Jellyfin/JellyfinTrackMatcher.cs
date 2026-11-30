@@ -98,7 +98,7 @@ namespace LibLala.Jellyfin
 
         internal static string FileName(string normalizedPath)
         {
-            return normalizedPath[(normalizedPath.LastIndexOf('/') + 1)..];
+            return normalizedPath[(normalizedPath.LastIndexOf('/', StringComparison.Ordinal) + 1)..];
         }
     }
 }

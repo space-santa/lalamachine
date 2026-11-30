@@ -11,7 +11,7 @@ lalamachine is just another music player. It features:
 
 ## Dependencies
 
-The [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The app runs on Windows and macOS, and on Linux
+The [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). The app runs on Windows and macOS, and on Linux
 when VLC is installed.
 
 ## Run it
