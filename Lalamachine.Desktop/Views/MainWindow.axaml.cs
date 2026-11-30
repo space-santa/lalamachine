@@ -113,8 +113,12 @@ namespace Lalamachine.Desktop.Views
 
             if (openDecoder is not null)
             {
-                // A quarter of the cores, the analysis shouldn't make the computer's fans spin up.
-                _trackAnalysis = new TrackAnalysisViewModel(analyses, openDecoder, Math.Clamp(Environment.ProcessorCount / 4, 1, 4));
+                // A quarter of the cores, the analysis shouldn't make the computer's fans spin up. One on macOS: with more,
+                // macOS's mp3 decoder crashes the app every few minutes, in a different track each time. Not the decoding
+                // itself, four threads only decoding never crash: it takes the others analyzing meanwhile. Found but not
+                // explained, one at a time never crashed.
+                var analysisThreads = OperatingSystem.IsMacOS() ? 1 : Math.Clamp(Environment.ProcessorCount / 4, 1, 4);
+                _trackAnalysis = new TrackAnalysisViewModel(analyses, openDecoder, analysisThreads);
                 _libraryViewModel.ScanningChanged += _trackAnalysis.ScanningChangedHandler;
                 _trackAnalysis.TrackAnalyzed += _queueViewModel.TrackAnalyzedHandler;
                 _trackAnalysis.TrackAnalyzed += _playlistsViewModel.TrackAnalyzedHandler;
