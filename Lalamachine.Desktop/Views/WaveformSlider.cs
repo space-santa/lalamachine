@@ -158,10 +158,8 @@ namespace Lalamachine.Desktop.Views
                 }
                 else
                 {
-                    var (barWidth, barStep) = BarPixels(scaling);
-                    // As many as fit, the gap after the last one may be off the edge. Each as long as its step is on the
-                    // slider, so that a bar shows what plays where it would seek to.
-                    var count = Math.Max(0, (int)Math.Floor((width - barWidth) / barStep) + 1);
+                    var (barWidth, barStep, count) = BarPixels(width, scaling);
+                    // Each as long as its step is on the slider, so that a bar shows what plays where it would seek to.
                     var levels = Waveform.Bars(count, (Maximum - Minimum) * count * barStep / width);
                     for (var b = 0; b < count; b++)
                     {
@@ -193,7 +191,7 @@ namespace Lalamachine.Desktop.Views
             var pixelsPerSecond = size.Width * scaling / range;
             var lineWidth = Math.Max(1, Math.Round(BarLineWidth * scaling, MidpointRounding.AwayFromZero));
             var every = BarLineEvery.FirstOrDefault(bars => bars * grid.BarSeconds * pixelsPerSecond >= MinBarLineGap * scaling, BarLineEvery[^1]);
-            var (barWidth, barStep) = BarPixels(scaling);
+            var (barWidth, barStep, count) = BarPixels(size.Width * scaling, scaling);
             var geometry = new StreamGeometry();
             using (var figures = geometry.Open())
             {
@@ -201,12 +199,13 @@ namespace Lalamachine.Desktop.Views
                 {
                     var x = (seconds - Minimum) * pixelsPerSecond;
                     // Through the middle of the waveform's bar there, not the gap beside it, so that each line crosses the
-                    // waveform alike: a bar and a half off at most, a fraction of a beat at this scale.
-                    if (Waveform is not null)
+                    // waveform alike: a bar and a half off at most, a fraction of a beat at this scale. One of the bars drawn,
+                    // not past the last. Where the line can't be in the middle, always on the same side of it.
+                    if (Waveform is not null && count > 0)
                     {
-                        x = (Math.Round((x - (barWidth / 2)) / barStep) * barStep) + (barWidth / 2);
+                        x = (Math.Clamp(Math.Round((x - (barWidth / 2)) / barStep), 0, count - 1) * barStep) + (barWidth / 2);
                     }
-                    AddRectangle(figures, new Rect(Math.Round(x - (lineWidth / 2)), 0, lineWidth, size.Height * scaling), scaling);
+                    AddRectangle(figures, new Rect(Math.Round(x - (lineWidth / 2), MidpointRounding.AwayFromZero), 0, lineWidth, size.Height * scaling), scaling);
                 }
             }
             _barLines = geometry;
@@ -215,11 +214,13 @@ namespace Lalamachine.Desktop.Views
             return geometry;
         }
 
-        // How wide the waveform's bars are and how far apart they start, in pixels of the screen.
-        private static (double Width, double Step) BarPixels(double scaling)
+        // How wide the waveform's bars are, how far apart they start and how many there are, in pixels of the screen on a
+        // slider as wide. As many as fit, the gap after the last one may be off the edge.
+        private static (double Width, double Step, int Count) BarPixels(double sliderWidth, double scaling)
         {
             var width = Math.Max(1, Math.Round(BarWidth * scaling, MidpointRounding.AwayFromZero));
-            return (width, width + Math.Max(1, Math.Round(BarGap * scaling, MidpointRounding.AwayFromZero)));
+            var step = width + Math.Max(1, Math.Round(BarGap * scaling, MidpointRounding.AwayFromZero));
+            return (width, step, Math.Max(0, (int)Math.Floor((sliderWidth - width) / step) + 1));
         }
 
         private static double Even(double pixels) => 2 * Math.Round(pixels / 2, MidpointRounding.AwayFromZero);
