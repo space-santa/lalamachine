@@ -219,11 +219,16 @@ namespace LibLala.Audio.Analysis
             // A bass line on the off-beat under an open hi-hat is in the bass and the click range at once more than a kick
             // whose bass comes late, when its pitch falls far. By that the kick is told from it: see MinKickSweepSeconds. The
             // onsets at the kicks place the beats to the millisecond, or the beats before move there when those are less
-            // steady.
-            if (KickQuarter(envelopes.Bands, hopSeconds, line) is { } kick)
+            // steady. Not when too few onsets are heard there to place them by: then no kick is. Nor when Mixed In Key's
+            // cues are on the beats: they're on the kick.
+            if (CueQuarter(cueSeconds, line.First + OnsetLead, line.Period) is not 0
+                && KickQuarter(envelopes.Bands, hopSeconds, line) is { } kick)
             {
                 var atKick = line.First + (kick * line.Period / 4);
-                line = Fit(onsets, hopSeconds, 60 / line.Period, atKick) is { } onKick && IsSteadier(onKick, line) ? onKick : line with { First = atKick - line.Period };
+                if (Fit(onsets, hopSeconds, 60 / line.Period, atKick) is { } onKick)
+                {
+                    line = IsSteadier(onKick, line) ? onKick : line with { First = atKick - line.Period };
+                }
             }
 
             // Still, a bass line on the off-beat under the hi-hat is in the bass and the click range too, and can be louder

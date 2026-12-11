@@ -164,6 +164,42 @@ namespace LibLala.Unittests.Audio
             Assert.That(grid.IsSteady, Is.True);
         }
 
+        // Found on that kick, the beats stay there: no other quarter of a beat sounds like it, not the off-beat hi-hats nor
+        // those on 16ths.
+        [TestCase(0.0, true)]
+        [TestCase(0.1, true)]
+        [TestCase(0.0, false)]
+        [TestCase(0.1, false)]
+        public void TheBeat_StaysOnAKickWhosePitchFallsFar(double sixteenthHiHat, bool hasClick)
+        {
+            using var decoder = new DrumDecoder(128, 0.25) { SixteenthHiHat = sixteenthHiHat, HasClick = hasClick, KickFromHz = 400 };
+
+            var grid = BeatGridAnalyzer.Analyze(decoder, taggedBpm: null)!;
+
+            Assert.That(grid.FirstBeat, Is.EqualTo(0.25).Within(0.003));
+            Assert.That(grid.BeatsPerMinute, Is.EqualTo(128).Within(0.005));
+            Assert.That(grid.IsSteady, Is.True);
+        }
+
+        // Mixed In Key's cues are on the kick: on the beats found, the beats stay there, however the kick's pitch falls a
+        // quarter of a beat away. Not moved there and back, which would lose the first beat.
+        [TestCase(0.5, 0.0)]
+        [TestCase(0.75, 0.1)]
+        public void CuesOnTheBeats_KeepThemOffAKickWhosePitchFallsFar(double bassNoteAt, double sixteenthHiHat)
+        {
+            var beat = 60 / 128.0;
+            DrumDecoder Drums() => new(128, 0.25) { BassNoteAt = bassNoteAt, SixteenthHiHat = sixteenthHiHat, KickFromHz = 400 };
+            using var withoutCues = Drums();
+            using var decoder = Drums();
+
+            var guessed = BeatGridAnalyzer.Analyze(withoutCues, taggedBpm: null)!;
+            var grid = BeatGridAnalyzer.Analyze(decoder, taggedBpm: null, Cues(bassNoteAt))!;
+
+            Assert.That(guessed.FirstBeat, Is.EqualTo(0.25).Within(0.003), "on the kick, without the cues");
+            Assert.That(OffBeat(grid.FirstBeat - 0.25, beat), Is.EqualTo(bassNoteAt).Within(0.02));
+            Assert.That(grid.MusicStart, Is.EqualTo(0.25 + (bassNoteAt * beat)).Within(0.02 * beat));
+        }
+
         // Like a kick with other sounds around it: by the kicks the beats would be less steady than by the bass notes. The
         // drums end with the bass note after the kick at 59.78 s.
         [TestCase(0.5, 0.0, true)]
