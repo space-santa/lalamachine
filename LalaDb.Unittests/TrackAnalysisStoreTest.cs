@@ -269,13 +269,11 @@ namespace LalaDb.Unittests
             Assert.That(Analysis(path).KeyAnalyzerVersion, Is.Zero);
         }
 
-        // With what it found when that's what this version finds unless the cues move the beats: version 2 found the tempo
-        // of a track without a tagged one in another way.
-        [TestCase(2, 128, true)]
-        [TestCase(3, 128, true)]
-        [TestCase(3, 0, true)]
-        [TestCase(2, 0, false)]
-        public void WhatTheBeatAnalysisBeforeFound_IsFoundAgain_AndPlayedByUntilThen(int version, int taggedBeatsPerMinute, bool isEarlier)
+        // Version 6 may move the beats of any track onto its kicks: what a version before found isn't what it finds.
+        [TestCase(5, 128)]
+        [TestCase(5, 0)]
+        [TestCase(2, 128)]
+        public void WhatTheBeatAnalysisBeforeFound_IsFoundAgain_AndPlayedByUntilThen(int version, int taggedBeatsPerMinute)
         {
             var path = AddTrack("a.mp3", taggedBeatsPerMinute);
             SaveAnalysis(Grid);
@@ -285,27 +283,8 @@ namespace LalaDb.Unittests
                 context.SaveChanges();
             }
 
-            Assert.That(_store.TracksToAnalyze().Select(t => (t.Path, t.NeedsGrid, t.Earlier, t.EarlierVersion)), Is.EqualTo(new[] { (path, true, isEarlier ? Grid : null, isEarlier ? version : 0) }));
+            Assert.That(_store.TracksToAnalyze().Select(t => (t.Path, t.NeedsGrid, t.Earlier)), Is.EqualTo(new[] { (path, true, (BeatGrid?)null) }));
             Assert.That(_store.FindGrid(path), Is.EqualTo(Grid));
-        }
-
-        // So that it isn't lost when it is saved again as what this version finds.
-        [Test]
-        public void WhatTheBeatAnalysisBeforeFound_IsFoundAgain_WithItsIntro()
-        {
-            AddTrack("a.mp3");
-            var withIntro = new BeatGrid(127.998, 0.312, 2.5, 400, 1.249, 70.6, 180.5) { Intro = new BeatGrid(128.01, 0.2, 1.5, 120, 0.2, 0.2, 55.4) };
-            SaveAnalysis(withIntro);
-            using (var context = new LalaContext(_options))
-            {
-                context.Set<TrackAnalysis>().Single().AnalyzerVersion = BeatGridAnalyzer.Version - 1;
-                context.SaveChanges();
-            }
-
-            var earlier = _store.TracksToAnalyze().Single().Earlier;
-
-            Assert.That(earlier, Is.EqualTo(withIntro));
-            Assert.That(earlier!.Intro, Is.EqualTo(withIntro.Intro));
         }
 
         [Test]

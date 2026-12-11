@@ -9,18 +9,16 @@ namespace LibLala.Audio.Analysis
     public static class BeatGridAnalyzer
     {
         // Goes up when the analysis changes, so that the library is analyzed again.
-        public const int Version = 5;
+        public const int Version = 6;
         // The grids from this version on are good to play by until the track is analyzed again. Version 3 found the tempo
         // of a track without a tagged one in another way, version 4 moves the beats where Mixed In Key's cues say, version
-        // 5 finds a grid of its own for an intro.
+        // 5 finds a grid of its own for an intro, version 6 moves the beats onto a kick by how its pitch falls.
         private const int PlayableSinceVersion = 2;
-        // What version 3 found, and version 2 in a track with a tagged tempo, is what this version finds unless it may
-        // change: see MayChange. Its tempo too.
-        private const int SameUnlessChangedSinceVersion = 3;
-        private const int SameWithTagUnlessChangedSinceVersion = 2;
-        // The version that moved the beats where the cues are even when the music on those beats ends before the rest's
-        // starts: an intro on a beat of its own. Such a grid has the cues on its beats like any other, see MayChange.
-        private const int MovedOntoIntrosVersion = 4;
+        // What a version from this one on found is what this version finds unless it may change: see MayChange. Version 6
+        // may move the beats of any track onto its kicks, which its grid doesn't show.
+        private const int SameUnlessChangedSinceVersion = 6;
+        // The tempo that a version from this one on found in a track without a tagged one is the tempo this version finds.
+        private const int SameTempoSinceVersion = 3;
 
         private const double MinBpm = 60;
         private const double MaxBpm = 200;
@@ -36,6 +34,23 @@ namespace LibLala.Audio.Analysis
         private const int BeatsPerSection = 16;
         // How sharply kicks have to pile up at one phase to place the beat by them: twice the average.
         private const double MinBeatSharpness = 2;
+        // A kick drum's pitch falls to the bass in tens of ms: its low mids rise first and its bass after, where a bass note's
+        // rise at once. One that falls from a few hundred Hz rises in the low mids a lot more than a bass note, and its bass
+        // comes late. The beats move onto such a kick when its bass rises this long after its low mids, on average, and less
+        // than half as long after them at the beats, and when its low mids rise this much more than at the beats. In a track
+        // whose beats were found on the sub bass on the off-beat, under an open hi-hat: the kick's bass 33 ms after its low
+        // mids, which rise 3.3 times as much as at the sub bass, 11 ms after them. A synthetic kick falling from 400 Hz: 50
+        // ms, 1.6 to 1.8 times as much as at a bass note, 6 to 9 ms. One falling from 120 Hz: 12 to 33 ms, and no more than
+        // 1.2 times as much where it's 25 ms or more. It's found by its bass and click, or the cues.
+        private const double MinKickSweepSeconds = 0.025;
+        private const double MinKickLowMidsShare = 1.4;
+        // The bands of the onsets that the sweep is heard in, the first of them the bass: 40 to 100 Hz, then the low mids to
+        // 420 Hz.
+        private const int SweepBassBands = 2;
+        private const int SweepBands = 5;
+        // When the bands rise around a quarter of a beat: from 2 hops before it to 6 after, 23 ms and 70 ms.
+        private const int SweepFromHop = -2;
+        private const int SweepToHop = 6;
         // Too few beats in every stretch of 16 to tell: far from steady.
         private const double NoSectionsDeviationMs = 1000;
         // Beats heard in a stretch of 16 for it to be the music, not an intro or outro.
@@ -74,29 +89,22 @@ namespace LibLala.Audio.Analysis
         public static bool IsPlayable(int version) => version is >= PlayableSinceVersion and <= Version;
 
         // Whether what a version found is what this one finds, unless it may change: see MayChange.
-        public static bool IsCurrentUnlessChanged(int version, bool hasTaggedTempo)
-        {
-            return version is >= SameUnlessChangedSinceVersion and < Version
-                || (hasTaggedTempo && version is >= SameWithTagUnlessChangedSinceVersion and < Version);
-        }
+        public static bool IsCurrentUnlessChanged(int version) => version >= SameUnlessChangedSinceVersion && version < Version;
 
         // Whether the tempo that a version found in a track without a tagged one is the tempo this one finds.
-        public static bool HasCurrentTempo(int version) => version is >= SameUnlessChangedSinceVersion and <= Version;
+        public static bool HasCurrentTempo(int version) => version is >= SameTempoSinceVersion and <= Version;
 
-        // Whether this version may find another grid than the one that version found, see IsCurrentUnlessChanged: when the
-        // cues may move its beats, or there may be an intro with a grid of its own. Or when version 4 may have moved its
-        // beats onto an intro's: whenever the cues agree, it can't be told from the grid. When not, the grid is what this
+        // Whether this version may find another grid than the one a version before found, see IsCurrentUnlessChanged: when
+        // the cues may move its beats, or there may be an intro with a grid of its own. When not, the grid is what this
         // version finds in the track.
-        public static bool MayChange(BeatGrid grid, int version, IReadOnlyList<double> cueSeconds)
+        public static bool MayChange(BeatGrid grid, IReadOnlyList<double> cueSeconds)
         {
             ArgumentNullException.ThrowIfNull(grid);
             ArgumentNullException.ThrowIfNull(cueSeconds);
-            return CuesMayMove(grid, cueSeconds) || MayHaveIntro(grid) || (version == MovedOntoIntrosVersion && CuesAgree(grid, cueSeconds));
+            return CuesMayMove(grid, cueSeconds) || MayHaveIntro(grid);
         }
 
         internal static bool CuesMayMove(BeatGrid grid, IReadOnlyList<double> cueSeconds) => CueQuarter(cueSeconds, grid.FirstBeat, grid.BeatSeconds) is not (null or 0);
-
-        private static bool CuesAgree(BeatGrid grid, IReadOnlyList<double> cueSeconds) => CueQuarter(cueSeconds, grid.FirstBeat, grid.BeatSeconds) is not null;
 
         // Whether the part before the music is looked at for an intro: only before steady beats, to mix in with.
         internal static bool MayHaveIntro(BeatGrid grid) => grid.IsSteady && grid.MusicStartBar >= IntroBars;
@@ -201,6 +209,16 @@ namespace LibLala.Audio.Analysis
                 return null;
             }
 
+            // A bass line on the off-beat under an open hi-hat is in the bass and the click range at once more than a kick
+            // whose bass comes late, when its pitch falls far. By that the kick is told from it: see MinKickSweepSeconds. The
+            // onsets at the kicks place the beats to the millisecond, or the beats before move there when those are less
+            // steady.
+            if (KickQuarter(envelopes.Bands, hopSeconds, line) is { } kick)
+            {
+                var atKick = line.First + (kick * line.Period / 4);
+                line = Fit(onsets, hopSeconds, 60 / line.Period, atKick) is { } onKick && IsSteadier(onKick, line) ? onKick : line with { First = atKick - line.Period };
+            }
+
             // Still, a bass line on the off-beat under the hi-hat is in the bass and the click range too, and can be louder
             // than the kick. Mixed In Key's cues are on the kick: when most of them are a quarter or half a beat off the
             // beats, and the bass is heard there too, the beats are where they are. The onsets there place them to the
@@ -219,11 +237,9 @@ namespace LibLala.Audio.Analysis
                 if (PileNear(piles, atCues, line.Period) >= MinCueBassShare * PileNear(piles, line.First, line.Period)
                     && Fit(onsets, hopSeconds, 60 / line.Period, atCues) is { } moved)
                 {
-                    var isSteadier = BeatGrid.IsSteadyOf(moved.DeviationMs, moved.Heard.Count)
-                        || (moved.DeviationMs <= line.DeviationMs && moved.Heard.Count >= line.Heard.Count);
                     // Each beat heard moved back to the kick that starts it, keeping its number: the music starts and ends
                     // with the kicks it did.
-                    if (!isSteadier)
+                    if (!IsSteadier(moved, line))
                     {
                         line = line with { First = atCues - line.Period };
                     }
@@ -285,6 +301,82 @@ namespace LibLala.Audio.Analysis
                 return tagged.Bpm;
             }
             return candidates.MaxBy(c => c.Sharpness * Prior(c.Bpm)).Bpm;
+        }
+
+        // Whether the beats moved are steady, or at least as steady as before and heard as often.
+        private static bool IsSteadier(Line moved, Line line)
+        {
+            return BeatGrid.IsSteadyOf(moved.DeviationMs, moved.Heard.Count)
+                || (moved.DeviationMs <= line.DeviationMs && moved.Heard.Count >= line.Heard.Count);
+        }
+
+        // How many quarters of a beat after the beats a kick is, by how its pitch falls: 1 to 3. Null when the beats are on
+        // one, or none is heard. Of the quarters where the bass rises as long after the low mids as a kick's, and the low mids
+        // rise as much more than at the beats, the one where it rises longest after them.
+        private static int? KickQuarter(float[] bands, double hopSeconds, Line line)
+        {
+            var atBeats = Sweep(bands, hopSeconds, line, quarter: 0);
+            int? kick = null;
+            var longest = MinKickSweepSeconds;
+            for (var quarter = 1; quarter < 4; quarter++)
+            {
+                if (Sweep(bands, hopSeconds, line, quarter) is { } sweep
+                    && sweep.Seconds >= longest
+                    && (atBeats is not { } beats || (beats.Seconds < sweep.Seconds / 2 && sweep.LowMids >= MinKickLowMidsShare * beats.LowMids)))
+                {
+                    kick = quarter;
+                    longest = sweep.Seconds;
+                }
+            }
+            return kick;
+        }
+
+        // How long after the low mids the bass rises a quarter of a beat after the beats, on average over the music, and how
+        // much the low mids rise there. Null when either doesn't. When a band rises is where its level, averaged over the
+        // beats, goes up from one hop to the next, weighted by how much.
+        private static (double Seconds, double LowMids)? Sweep(float[] bands, double hopSeconds, Line line, int quarter)
+        {
+            // The hop before the first, for its rise.
+            const int hops = SweepToHop - SweepFromHop + 2;
+            var levels = new double[SweepBands * hops];
+            var (start, end) = MusicSpan([.. line.Heard]);
+            var beats = 0;
+            for (var number = start; number <= end; number++)
+            {
+                var from = (int)Math.Round((line.First + ((number + (quarter / 4.0)) * line.Period)) / hopSeconds) + SweepFromHop - 1;
+                if (from < 0 || (from + hops) * Onsets.BandCount > bands.Length)
+                {
+                    continue;
+                }
+                for (var hop = 0; hop < hops; hop++)
+                {
+                    for (var band = 0; band < SweepBands; band++)
+                    {
+                        levels[(band * hops) + hop] += bands[((from + hop) * Onsets.BandCount) + band];
+                    }
+                }
+                beats++;
+            }
+
+            double bassRise = 0, bassWhen = 0, lowMidRise = 0, lowMidWhen = 0;
+            for (var band = 0; band < SweepBands; band++)
+            {
+                for (var hop = 1; hop < hops; hop++)
+                {
+                    var rise = Math.Max(0, levels[(band * hops) + hop] - levels[(band * hops) + hop - 1]);
+                    if (band < SweepBassBands)
+                    {
+                        bassRise += rise;
+                        bassWhen += rise * hop;
+                    }
+                    else
+                    {
+                        lowMidRise += rise;
+                        lowMidWhen += rise * hop;
+                    }
+                }
+            }
+            return bassRise > 0 && lowMidRise > 0 ? (((bassWhen / bassRise) - (lowMidWhen / lowMidRise)) * hopSeconds, lowMidRise / beats) : null;
         }
 
         // Whether the music of one line is over where the other's starts. Give or take the beats that MusicSpan may place

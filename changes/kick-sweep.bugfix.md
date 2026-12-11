@@ -1,0 +1,1 @@
+Tracks whose beats were found on a bass line between the kicks, half or a quarter of a beat off, are mixed on the beat now when the kick's pitch falls from high up to the bass, even without Mixed In Key's cue points. After the update the app finds the beats of all tracks again in the background, and mixes by the beats it had until then.

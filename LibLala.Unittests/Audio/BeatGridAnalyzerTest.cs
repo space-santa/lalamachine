@@ -62,33 +62,32 @@ namespace LibLala.Unittests.Audio
             Assert.That(grid.IsSteady, Is.True);
         }
 
-        [TestCase(5, true, true)]
+        [TestCase(6, true, true)]
+        [TestCase(5, false, true)]
         [TestCase(4, false, true)]
         [TestCase(3, false, true)]
         [TestCase(2, false, true)]
         [TestCase(1, false, false)]
-        [TestCase(6, false, false)]
+        [TestCase(7, false, false)]
         public void WhatAVersionBeforeFound_IsFoundAgain_AndPlayedByUntilThen(int version, bool isCurrent, bool isPlayable)
         {
-            Assert.That(BeatGridAnalyzer.Version, Is.EqualTo(5));
+            Assert.That(BeatGridAnalyzer.Version, Is.EqualTo(6));
             Assert.That(BeatGridAnalyzer.IsCurrent(version), Is.EqualTo(isCurrent));
             Assert.That(BeatGridAnalyzer.IsPlayable(version), Is.EqualTo(isPlayable));
         }
 
-        // Version 4 only moves the beats where the cues say, version 5 only adds intros: otherwise it finds what version 4
-        // and 3 found, and what version 2 found with a tagged tempo. The tempo too, which shows for a track without a tagged
-        // one.
-        [TestCase(4, false, true, true)]
-        [TestCase(3, false, true, true)]
-        [TestCase(3, true, true, true)]
-        [TestCase(2, true, true, false)]
-        [TestCase(2, false, false, false)]
-        [TestCase(1, true, false, false)]
-        [TestCase(5, false, false, true)]
-        [TestCase(6, true, false, false)]
-        public void WhatAVersionBeforeFound_IsWhatThisOneFinds_UnlessItMayChange(int version, bool hasTaggedTempo, bool isCurrentUnlessChanged, bool hasCurrentTempo)
+        // Version 6 may move the beats of any track onto its kicks, which its grid doesn't show: what a version before found
+        // isn't what it finds. The tempo that shows for a track without a tagged one is what version 3 found and those after.
+        [TestCase(5, true)]
+        [TestCase(4, true)]
+        [TestCase(3, true)]
+        [TestCase(2, false)]
+        [TestCase(1, false)]
+        [TestCase(6, true)]
+        [TestCase(7, false)]
+        public void WhatAVersionBeforeFound_IsFoundAgain_WithTheTempoOfVersion3On(int version, bool hasCurrentTempo)
         {
-            Assert.That(BeatGridAnalyzer.IsCurrentUnlessChanged(version, hasTaggedTempo), Is.EqualTo(isCurrentUnlessChanged));
+            Assert.That(BeatGridAnalyzer.IsCurrentUnlessChanged(version), Is.False);
             Assert.That(BeatGridAnalyzer.HasCurrentTempo(version), Is.EqualTo(hasCurrentTempo));
         }
 
@@ -100,19 +99,7 @@ namespace LibLala.Unittests.Audio
         {
             var grid = new BeatGrid(128, 0.25, deviationMs, 256, 0.25, musicStart, 119);
 
-            Assert.That(BeatGridAnalyzer.MayChange(grid, version: 4, []), Is.EqualTo(mayChange));
-        }
-
-        // Version 4 may have moved the beats onto an intro on a beat of its own, with most of the cues in it: they're on the
-        // beats then. Version 3 didn't move them, with the cues on its beats this version finds the grid it found.
-        [TestCase(4, true)]
-        [TestCase(3, false)]
-        public void AGridWithTheCuesOnItsBeats_MayChange_WhenVersion4FoundIt(int version, bool mayChange)
-        {
-            var grid = new BeatGrid(128, 0.25, 1, 256, 0.25, 0.25, 119);
-
-            Assert.That(BeatGridAnalyzer.MayChange(grid, version, Cues()), Is.EqualTo(mayChange));
-            Assert.That(BeatGridAnalyzer.MayChange(grid, version, []), Is.False);
+            Assert.That(BeatGridAnalyzer.MayChange(grid, []), Is.EqualTo(mayChange));
         }
 
         [Test]
@@ -156,6 +143,24 @@ namespace LibLala.Unittests.Audio
             Assert.That(grid.FirstBeat, Is.EqualTo(0.25).Within(0.003));
             Assert.That(grid.BeatsPerMinute, Is.EqualTo(128).Within(0.005));
             Assert.That(grid.FirstDownbeat, Is.EqualTo(0.25).Within(0.003));
+            Assert.That(grid.IsSteady, Is.True);
+        }
+
+        // A kick whose pitch falls from 400 Hz, its bass coming in after the bass note's with the hi-hat. Without cues: the
+        // bass notes rise in the low mids and the bass at once, the kick in the low mids first.
+        [TestCase(0.5, 0.0, true)]
+        [TestCase(0.75, 0.1, true)]
+        [TestCase(0.25, 0.1, true)]
+        [TestCase(0.5, 0.0, false)]
+        [TestCase(0.75, 0.1, false)]
+        public void TheBeat_IsOnTheKick_WhenItsPitchFallsFarAfterABassNoteThatSoundsLikeOne(double bassNoteAt, double sixteenthHiHat, bool hasClick)
+        {
+            using var decoder = new DrumDecoder(128, 0.25) { BassNoteAt = bassNoteAt, SixteenthHiHat = sixteenthHiHat, HasClick = hasClick, KickFromHz = 400 };
+
+            var grid = BeatGridAnalyzer.Analyze(decoder, taggedBpm: null)!;
+
+            Assert.That(grid.FirstBeat, Is.EqualTo(0.25).Within(0.003));
+            Assert.That(grid.BeatsPerMinute, Is.EqualTo(128).Within(0.005));
             Assert.That(grid.IsSteady, Is.True);
         }
 
