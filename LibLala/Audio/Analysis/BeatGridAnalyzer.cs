@@ -37,13 +37,20 @@ namespace LibLala.Audio.Analysis
         // A kick drum's pitch falls to the bass in tens of ms: its low mids rise first and its bass after, where a bass note's
         // rise at once. One that falls from a few hundred Hz rises in the low mids a lot more than a bass note, and its bass
         // comes late. The beats move onto such a kick when its bass rises this long after its low mids, on average, and less
-        // than half as long after them at the beats, and when its low mids rise this much more than at the beats. In a track
-        // whose beats were found on the sub bass on the off-beat, under an open hi-hat: the kick's bass 33 ms after its low
-        // mids, which rise 3.3 times as much as at the sub bass, 11 ms after them. A synthetic kick falling from 400 Hz: 50
-        // ms, 1.6 to 1.8 times as much as at a bass note, 6 to 9 ms. One falling from 120 Hz: 12 to 33 ms, and no more than
-        // 1.2 times as much where it's 25 ms or more. It's found by its bass and click, or the cues.
+        // than half as long after them at the beats, when its low mids rise this much more than at the beats, and its bass
+        // nearly as much. In a track whose beats were found on the sub bass on the off-beat, under an open hi-hat: the kick's
+        // bass 33 ms after its low mids, which rise 3.3 times as much as at the sub bass, 11 ms after them. A synthetic kick
+        // falling from 400 Hz: 50 ms, 1.6 to 1.8 times as much as at a bass note, 6 to 9 ms. One falling from 120 Hz: 12 to
+        // 33 ms, and no more than 1.2 times as much where it's 25 ms or more. It's found by its bass and click, or the cues.
+        // A snare's low mids rise more than a kick's, and the bass after it may be late, but it has little bass of its own.
+        // In a DJ's library of 3176 tracks with Mixed In Key's cues, looked at without them: by the sweep and the low mids,
+        // the beats moved onto the cues of 6 tracks, the bass rising 0.94 times as much and more in 5 of them, and off the
+        // cues of 4, 0.55 times as much and less. With the bass too, the beats of 11 tracks move: onto the cues of those 5,
+        // off none, and where the cues don't say for the others. Of the grids found with the cues, 5 change, all where the
+        // cues don't say.
         private const double MinKickSweepSeconds = 0.025;
         private const double MinKickLowMidsShare = 1.4;
+        private const double MinKickBassShare = 0.75;
         // The bands of the onsets that the sweep is heard in, the first of them the bass: 40 to 100 Hz, then the low mids to
         // 420 Hz.
         private const int SweepBassBands = 2;
@@ -311,8 +318,8 @@ namespace LibLala.Audio.Analysis
         }
 
         // How many quarters of a beat after the beats a kick is, by how its pitch falls: 1 to 3. Null when the beats are on
-        // one, or none is heard. Of the quarters where the bass rises as long after the low mids as a kick's, and the low mids
-        // rise as much more than at the beats, the one where it rises longest after them.
+        // one, or none is heard. Of the quarters where the bass rises as long after the low mids as a kick's, the low mids
+        // rise as much more than at the beats and the bass nearly as much, the one where it rises longest after them.
         private static int? KickQuarter(float[] bands, double hopSeconds, Line line)
         {
             var atBeats = Sweep(bands, hopSeconds, line, quarter: 0);
@@ -322,7 +329,8 @@ namespace LibLala.Audio.Analysis
             {
                 if (Sweep(bands, hopSeconds, line, quarter) is { } sweep
                     && sweep.Seconds >= longest
-                    && (atBeats is not { } beats || (beats.Seconds < sweep.Seconds / 2 && sweep.LowMids >= MinKickLowMidsShare * beats.LowMids)))
+                    && (atBeats is not { } beats
+                        || (beats.Seconds < sweep.Seconds / 2 && sweep.LowMids >= MinKickLowMidsShare * beats.LowMids && sweep.Bass >= MinKickBassShare * beats.Bass)))
                 {
                     kick = quarter;
                     longest = sweep.Seconds;
@@ -332,9 +340,9 @@ namespace LibLala.Audio.Analysis
         }
 
         // How long after the low mids the bass rises a quarter of a beat after the beats, on average over the music, and how
-        // much the low mids rise there. Null when either doesn't. When a band rises is where its level, averaged over the
+        // much the low mids and the bass rise there. Null when either doesn't. When a band rises is where its level, averaged over the
         // beats, goes up from one hop to the next, weighted by how much.
-        private static (double Seconds, double LowMids)? Sweep(float[] bands, double hopSeconds, Line line, int quarter)
+        private static (double Seconds, double LowMids, double Bass)? Sweep(float[] bands, double hopSeconds, Line line, int quarter)
         {
             // The hop before the first, for its rise.
             const int hops = SweepToHop - SweepFromHop + 2;
@@ -376,7 +384,7 @@ namespace LibLala.Audio.Analysis
                     }
                 }
             }
-            return bassRise > 0 && lowMidRise > 0 ? (((bassWhen / bassRise) - (lowMidWhen / lowMidRise)) * hopSeconds, lowMidRise / beats) : null;
+            return bassRise > 0 && lowMidRise > 0 ? (((bassWhen / bassRise) - (lowMidWhen / lowMidRise)) * hopSeconds, lowMidRise / beats, bassRise / beats) : null;
         }
 
         // Whether the music of one line is over where the other's starts. Give or take the beats that MusicSpan may place
