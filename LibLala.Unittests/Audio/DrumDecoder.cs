@@ -29,6 +29,9 @@ namespace LibLala.Unittests.Audio
         public bool HasKick { get; init; } = true;
         // A kick drum's beater, a 3 kHz tick at its start. An 808 has none.
         public bool HasClick { get; init; } = true;
+        // Where the kick's pitch falls from to 50 Hz, in 30 ms or so. Some fall from as high as 400 Hz, their bass coming
+        // in later.
+        public double KickFromHz { get; init; } = 120;
         public bool HasHiHat { get; init; } = true;
         // Hi-hats this loud on the 16ths between the kicks and the off-beat hi-hats, a quarter and three quarters into each
         // beat.
@@ -89,8 +92,8 @@ namespace LibLala.Unittests.Audio
             double hits = 0;
             if (sinceKick >= 0 && HasKick && drums)
             {
-                // A sine falling from 120 to 50 Hz.
-                var phase = 2 * Math.PI * ((50 * k) + (70 * 0.03 * (1 - Math.Exp(-k / 0.03))));
+                // A sine falling to 50 Hz.
+                var phase = 2 * Math.PI * ((50 * k) + ((KickFromHz - 50) * 0.03 * (1 - Math.Exp(-k / 0.03))));
                 hits += 0.8 * Math.Exp(-k / 0.08) * Math.Sin(phase);
                 if (HasClick)
                 {

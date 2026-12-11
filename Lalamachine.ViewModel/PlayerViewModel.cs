@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Windows.Input;
+using LibLala.Audio;
 using LibLala.Audio.Analysis;
 using LibLala.LibLalaTagReader;
 using Settings;
@@ -154,6 +155,10 @@ namespace Lalamachine.ViewModel
         // How loud the track that plays is along its length, shown as its position slider. Null while it's read, and when
         // it can't be.
         public Waveform? Waveform { get; private set; }
+
+        // The beat grid of the track that plays, to show its bars on the position slider. Null unless it's steady: the
+        // bars of one that isn't would be off the music.
+        public BeatGrid? Grid => _audioPlayer.Grid is { IsSteady: true } grid ? grid : null;
 
         public string LastActivePlaylist
         {
@@ -346,6 +351,7 @@ namespace Lalamachine.ViewModel
             NotifyPropertyChanged(nameof(Track));
             NotifyPropertyChanged(nameof(Position));
             NotifyPropertyChanged(nameof(Duration));
+            NotifyPropertyChanged(nameof(Grid));
             NotifyAsHeard();
             ShowWaveform();
         }

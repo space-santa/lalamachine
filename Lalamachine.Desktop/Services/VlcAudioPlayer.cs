@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Lalamachine.ViewModel;
+using LibLala.Audio;
 using LibVLCSharp.Shared;
 
 namespace Lalamachine.Desktop.Services
@@ -82,6 +83,7 @@ namespace Lalamachine.Desktop.Services
         public TimeSpan? IncomingDuration => null;
         public double Tempo => 1;
         public double? BeatsPerMinute => null;
+        public BeatGrid? Grid => null;
 
         public string? Source { get; private set; }
 

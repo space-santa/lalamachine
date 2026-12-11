@@ -1,0 +1,1 @@
+The position slider shows where the bars of a track start, as thin blue lines over its waveform, once its beats are found and steady. On a long track or a narrow window, a line at every 4th or 16th bar instead, counted from where the music starts.

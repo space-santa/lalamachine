@@ -187,11 +187,8 @@ namespace Lalamachine.ViewModel
             using var decoder = WithWaveform(_openDecoder(track.Path), waveform);
             var keyAnalyzer = track.NeedsKey ? new KeyAnalyzer() : null;
             IReadOnlyList<double> cues = track.NeedsGrid ? MixedInKeyCues.Read(track.Path) : [];
-            // What an earlier version found, when it can't have changed, is what this one finds: the track isn't decoded for
-            // it.
-            var isEarlierCurrent = track.Earlier is not null && !BeatGridAnalyzer.MayChange(track.Earlier, track.EarlierVersion, cues);
-            var grid = isEarlierCurrent ? track.Earlier : null;
-            if (track.NeedsGrid && !isEarlierCurrent)
+            BeatGrid? grid = null;
+            if (track.NeedsGrid)
             {
                 // The key analysis hears what the beat analysis reads, so that the track is decoded once.
                 grid = BeatGridAnalyzer.Analyze(decoder, track.TaggedBeatsPerMinute > 0 ? track.TaggedBeatsPerMinute : null, cues, keyAnalyzer);

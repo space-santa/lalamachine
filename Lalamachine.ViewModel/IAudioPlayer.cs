@@ -1,4 +1,5 @@
 using System;
+using LibLala.Audio;
 
 namespace Lalamachine.ViewModel
 {
@@ -34,6 +35,9 @@ namespace Lalamachine.ViewModel
         double Tempo { get; }
         // Of the track as heard, by its beats at the tempo it plays at. Null when they aren't known.
         double? BeatsPerMinute { get; }
+        // Of the track, the beat grid it's mixed by. The one mixed in's from MixedIn on. Null when it has none, or the
+        // player can't mix.
+        BeatGrid? Grid { get; }
         // Mixes each track into the next, like a DJ. A player that can't, plays them one after the other. Turned off, a
         // transition that didn't start yet is called off.
         bool Transitions { get; set; }
