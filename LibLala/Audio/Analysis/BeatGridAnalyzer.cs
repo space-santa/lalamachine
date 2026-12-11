@@ -219,13 +219,13 @@ namespace LibLala.Audio.Analysis
             // A bass line on the off-beat under an open hi-hat is in the bass and the click range at once more than a kick
             // whose bass comes late, when its pitch falls far. By that the kick is told from it: see MinKickSweepSeconds. The
             // onsets at the kicks place the beats to the millisecond, or the beats before move there when those are less
-            // steady. Not when too few onsets are heard there to place them by: then no kick is. Nor when Mixed In Key's
-            // cues are on the beats: they're on the kick.
-            if (CueQuarter(cueSeconds, line.First + OnsetLead, line.Period) is not 0
+            // steady. Not when too few onsets are heard there to place them by: then no kick is. Nor when most of Mixed In
+            // Key's cues agree on a quarter of a beat: they're on the kick, and the cues place the beats below.
+            if (CueQuarter(cueSeconds, line.First + OnsetLead, line.Period) is null
                 && KickQuarter(envelopes.Bands, hopSeconds, line) is { } kick)
             {
                 var atKick = line.First + (kick * line.Period / 4);
-                if (Fit(onsets, hopSeconds, 60 / line.Period, atKick) is { } onKick)
+                if (Fit(onsets, hopSeconds, 60 / line.Period, FromStart(atKick, line.Period)) is { } onKick)
                 {
                     line = IsSteadier(onKick, line) ? onKick : line with { First = atKick - line.Period };
                 }
@@ -247,7 +247,7 @@ namespace LibLala.Audio.Analysis
                 var atCues = line.First + (quarters * line.Period / 4);
                 var piles = Piles(bassPeaks, hopSeconds, 60 / line.Period);
                 if (PileNear(piles, atCues, line.Period) >= MinCueBassShare * PileNear(piles, line.First, line.Period)
-                    && Fit(onsets, hopSeconds, 60 / line.Period, atCues) is { } moved)
+                    && Fit(onsets, hopSeconds, 60 / line.Period, FromStart(atCues, line.Period)) is { } moved)
                 {
                     // Each beat heard moved back to the kick that starts it, keeping its number: the music starts and ends
                     // with the kicks it did.
@@ -314,6 +314,10 @@ namespace LibLala.Audio.Analysis
             }
             return candidates.MaxBy(c => c.Sharpness * Prior(c.Bpm)).Bpm;
         }
+
+        // The first time at or after the start of the track that is whole periods from the given one: where Fit starts to
+        // look for beats there, the first one too.
+        private static double FromStart(double seconds, double period) => seconds - (Math.Floor(seconds / period) * period);
 
         // Whether the beats moved are steady, or at least as steady as before and heard as often.
         private static bool IsSteadier(Line moved, Line line)

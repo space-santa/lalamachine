@@ -144,10 +144,12 @@ namespace LibLala.Unittests.Audio
             Assert.That(grid.BeatsPerMinute, Is.EqualTo(128).Within(0.005));
             Assert.That(grid.FirstDownbeat, Is.EqualTo(0.25).Within(0.003));
             Assert.That(grid.IsSteady, Is.True);
+            Assert.That(grid.MusicStart, Is.EqualTo(0.25).Within(0.003), "the first kick");
         }
 
         // A kick whose pitch falls from 400 Hz, its bass coming in after the bass note's with the hi-hat. Without cues: the
-        // bass notes rise in the low mids and the bass at once, the kick in the low mids first.
+        // bass notes rise in the low mids and the bass at once, the kick in the low mids first. The music starts with the
+        // first kick, a beat before where the beats are first found on the off-beat.
         [TestCase(0.5, 0.0, true)]
         [TestCase(0.75, 0.1, true)]
         [TestCase(0.25, 0.1, true)]
@@ -162,6 +164,7 @@ namespace LibLala.Unittests.Audio
             Assert.That(grid.FirstBeat, Is.EqualTo(0.25).Within(0.003));
             Assert.That(grid.BeatsPerMinute, Is.EqualTo(128).Within(0.005));
             Assert.That(grid.IsSteady, Is.True);
+            Assert.That(grid.MusicStart, Is.EqualTo(0.25).Within(0.003));
         }
 
         // Found on that kick, the beats stay there: no other quarter of a beat sounds like it, not the off-beat hi-hats nor
