@@ -19,6 +19,7 @@ namespace Lalamachine.Desktop.Views
         public static readonly StyledProperty<IBrush?> UnplayedBrushProperty = AvaloniaProperty.Register<WaveformSlider, IBrush?>(nameof(UnplayedBrush));
         public static readonly StyledProperty<BeatGrid?> BeatGridProperty = AvaloniaProperty.Register<WaveformSlider, BeatGrid?>(nameof(BeatGrid));
         public static readonly StyledProperty<IBrush?> BarLineBrushProperty = AvaloniaProperty.Register<WaveformSlider, IBrush?>(nameof(BarLineBrush));
+        public static readonly StyledProperty<IBrush?> BarLineOverWaveformBrushProperty = AvaloniaProperty.Register<WaveformSlider, IBrush?>(nameof(BarLineOverWaveformBrush));
 
         // In device-independent pixels, each made whole pixels on the screen so that the bars are sharp at any scaling: 2
         // wide, 1 apart.
@@ -43,7 +44,7 @@ namespace Lalamachine.Desktop.Views
 
         static WaveformSlider()
         {
-            AffectsRender<WaveformSlider>(ValueProperty, MinimumProperty, MaximumProperty, WaveformProperty, PlayedBrushProperty, UnplayedBrushProperty, BeatGridProperty, BarLineBrushProperty);
+            AffectsRender<WaveformSlider>(ValueProperty, MinimumProperty, MaximumProperty, WaveformProperty, PlayedBrushProperty, UnplayedBrushProperty, BeatGridProperty, BarLineBrushProperty, BarLineOverWaveformBrushProperty);
         }
 
         public Waveform? Waveform
@@ -77,6 +78,13 @@ namespace Lalamachine.Desktop.Views
             set => SetValue(BarLineBrushProperty, value);
         }
 
+        // Where the bar lines cross the waveform's bars: one as bright as those would hardly show on them.
+        public IBrush? BarLineOverWaveformBrush
+        {
+            get => GetValue(BarLineOverWaveformBrushProperty);
+            set => SetValue(BarLineOverWaveformBrushProperty, value);
+        }
+
         public override void Render(DrawingContext context)
         {
             base.Render(context);
@@ -101,6 +109,10 @@ namespace Lalamachine.Desktop.Views
             if (BarLines(size, scaling) is { } barLines)
             {
                 context.DrawGeometry(BarLineBrush, null, barLines);
+                using (context.PushGeometryClip(bars))
+                {
+                    context.DrawGeometry(BarLineOverWaveformBrush, null, barLines);
+                }
             }
             if (Waveform is null)
             {
@@ -117,7 +129,7 @@ namespace Lalamachine.Desktop.Views
             {
                 _bars = null;
             }
-            if (change.Property == BeatGridProperty || change.Property == MinimumProperty || change.Property == MaximumProperty)
+            if (change.Property == BeatGridProperty || change.Property == WaveformProperty || change.Property == MinimumProperty || change.Property == MaximumProperty)
             {
                 _barLines = null;
             }
@@ -146,8 +158,7 @@ namespace Lalamachine.Desktop.Views
                 }
                 else
                 {
-                    var barWidth = Math.Max(1, Math.Round(BarWidth * scaling, MidpointRounding.AwayFromZero));
-                    var barStep = barWidth + Math.Max(1, Math.Round(BarGap * scaling, MidpointRounding.AwayFromZero));
+                    var (barWidth, barStep) = BarPixels(scaling);
                     // As many as fit, the gap after the last one may be off the edge. Each as long as its step is on the
                     // slider, so that a bar shows what plays where it would seek to.
                     var count = Math.Max(0, (int)Math.Floor((width - barWidth) / barStep) + 1);
@@ -182,19 +193,33 @@ namespace Lalamachine.Desktop.Views
             var pixelsPerSecond = size.Width * scaling / range;
             var lineWidth = Math.Max(1, Math.Round(BarLineWidth * scaling, MidpointRounding.AwayFromZero));
             var every = BarLineEvery.FirstOrDefault(bars => bars * grid.BarSeconds * pixelsPerSecond >= MinBarLineGap * scaling, BarLineEvery[^1]);
+            var (barWidth, barStep) = BarPixels(scaling);
             var geometry = new StreamGeometry();
             using (var figures = geometry.Open())
             {
                 foreach (var seconds in grid.Bars(Maximum, every).Where(seconds => seconds >= Minimum))
                 {
-                    var x = Math.Round(((seconds - Minimum) * pixelsPerSecond) - (lineWidth / 2));
-                    AddRectangle(figures, new Rect(x, 0, lineWidth, size.Height * scaling), scaling);
+                    var x = (seconds - Minimum) * pixelsPerSecond;
+                    // Through the middle of the waveform's bar there, not the gap beside it, so that each line crosses the
+                    // waveform alike: a bar and a half off at most, a fraction of a beat at this scale.
+                    if (Waveform is not null)
+                    {
+                        x = (Math.Round((x - (barWidth / 2)) / barStep) * barStep) + (barWidth / 2);
+                    }
+                    AddRectangle(figures, new Rect(Math.Round(x - (lineWidth / 2)), 0, lineWidth, size.Height * scaling), scaling);
                 }
             }
             _barLines = geometry;
             _barLinesSize = size;
             _barLinesScaling = scaling;
             return geometry;
+        }
+
+        // How wide the waveform's bars are and how far apart they start, in pixels of the screen.
+        private static (double Width, double Step) BarPixels(double scaling)
+        {
+            var width = Math.Max(1, Math.Round(BarWidth * scaling, MidpointRounding.AwayFromZero));
+            return (width, width + Math.Max(1, Math.Round(BarGap * scaling, MidpointRounding.AwayFromZero)));
         }
 
         private static double Even(double pixels) => 2 * Math.Round(pixels / 2, MidpointRounding.AwayFromZero);

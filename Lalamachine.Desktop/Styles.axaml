@@ -107,8 +107,9 @@
             <Setter Property="Height" Value="48" />
             <Setter Property="PlayedBrush" Value="DarkOrange" />
             <Setter Property="UnplayedBrush" Value="#B3FFFFFF" />
-            <!-- Bright on the dark blue between the waveform's bars, another colour on them. -->
+            <!-- Bright on the dark blue between the waveform's bars, dark on them. -->
             <Setter Property="BarLineBrush" Value="DeepSkyBlue" />
+            <Setter Property="BarLineOverWaveformBrush" Value="MediumBlue" />
             <Setter Property="Template">
                 <ControlTemplate>
                     <Track Name="PART_Track"
