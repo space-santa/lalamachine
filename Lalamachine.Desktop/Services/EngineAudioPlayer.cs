@@ -23,6 +23,7 @@ namespace Lalamachine.Desktop.Services
         // Of the track mixed in, until it takes over.
         private int _mixTrack;
         private string? _mixSource;
+        private BeatGrid? _mixGrid;
         private bool _isOpen;
         private bool _isTicking;
         private double _volume = 1;
@@ -101,6 +102,8 @@ namespace Lalamachine.Desktop.Services
 
         public double? BeatsPerMinute => _engine.BeatsPerMinute;
 
+        public BeatGrid? Grid { get; private set; }
+
         public TimeSpan Position
         {
             get => ToTime(_engine.Position);
@@ -132,6 +135,7 @@ namespace Lalamachine.Desktop.Services
             }
 
             _isOpen = decoder is not null;
+            Grid = _isOpen ? grid : null;
             if (decoder is null)
             {
                 _track = _engine.Close();
@@ -165,6 +169,7 @@ namespace Lalamachine.Desktop.Services
                 {
                     _mixTrack = track;
                     _mixSource = path;
+                    _mixGrid = grid;
                     return true;
                 }
             }
@@ -231,6 +236,8 @@ namespace Lalamachine.Desktop.Services
             _track = _mixTrack;
             _mixTrack = 0;
             Source = _mixSource;
+            Grid = _mixGrid;
+            _mixGrid = null;
             MixedIn?.Invoke(this, EventArgs.Empty);
         }
 
@@ -243,6 +250,7 @@ namespace Lalamachine.Desktop.Services
             }
             _mixTrack = 0;
             _mixSource = null;
+            _mixGrid = null;
             MixCalledOff?.Invoke(this, EventArgs.Empty);
         }
 

@@ -98,8 +98,8 @@
         </DataTemplate>
 
         <!-- The position slider, as high as the buttons next to it. The slider draws the waveform, orange up to where the
-             track plays. Over it, a track as large as the slider and nothing to see on it: the slider seeks to wherever
-             either side of it is pressed, and follows a drag from there. -->
+             track plays, and the bars over it. Over it, a track as large as the slider and nothing to see on it: the
+             slider seeks to wherever either side of it is pressed, and follows a drag from there. -->
         <ControlTemplate x:Key="WaveformSliderPart" TargetType="RepeatButton">
             <Border Background="Transparent" />
         </ControlTemplate>
@@ -107,6 +107,8 @@
             <Setter Property="Height" Value="48" />
             <Setter Property="PlayedBrush" Value="DarkOrange" />
             <Setter Property="UnplayedBrush" Value="#B3FFFFFF" />
+            <!-- Bright on the dark blue between the waveform's bars, another colour on them. -->
+            <Setter Property="BarLineBrush" Value="DeepSkyBlue" />
             <Setter Property="Template">
                 <ControlTemplate>
                     <Track Name="PART_Track"

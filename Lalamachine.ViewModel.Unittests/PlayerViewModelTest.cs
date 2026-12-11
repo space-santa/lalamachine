@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using LibLala.Audio;
 using LibLala.DomainPrimitives;
 using LibLala.LibLalaTagReader;
 using NSubstitute;
@@ -80,6 +81,37 @@ namespace Lalamachine.ViewModel.Unittests
             _player.MixedIn += Raise.Event();
 
             Assert.That(_viewModel.Track.Title, Is.EqualTo("b"));
+        }
+
+        // A grid that isn't steady would show bars off the music.
+        [TestCase(2.5, true)]
+        [TestCase(12, false)]
+        public void TheGridOfTheTrackThatPlays_IsShown_WhenItsSteady(double deviationMs, bool isShown)
+        {
+            var grid = new BeatGrid(128, 0.25, deviationMs, 256, 0.25, 0.25, 119);
+            _player.Grid.Returns(grid);
+            var changed = new List<string?>();
+            _viewModel.PropertyChanged += (sender, e) => changed.Add(e.PropertyName);
+
+            _list.PlayTrack(_list.Playlist[1]);
+
+            Assert.That(changed, Does.Contain(nameof(PlayerViewModel.Grid)));
+            Assert.That(_viewModel.Grid, Is.EqualTo(isShown ? grid : null));
+        }
+
+        [Test]
+        public void WhenTheMixedInTrackTakesOver_ItsGridIsShown()
+        {
+            _player.TransitionDue += Raise.Event();
+            var grid = new BeatGrid(128, 0.25, 2.5, 256, 0.25, 0.25, 119);
+            _player.Grid.Returns(grid);
+            var changed = new List<string?>();
+            _viewModel.PropertyChanged += (sender, e) => changed.Add(e.PropertyName);
+
+            _player.MixedIn += Raise.Event();
+
+            Assert.That(changed, Does.Contain(nameof(PlayerViewModel.Grid)));
+            Assert.That(_viewModel.Grid, Is.EqualTo(grid));
         }
 
         [Test]

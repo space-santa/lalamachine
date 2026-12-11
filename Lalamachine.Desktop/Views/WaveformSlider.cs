@@ -1,20 +1,24 @@
 using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using LibLala.Audio;
 using LibLala.Audio.Analysis;
 
 namespace Lalamachine.Desktop.Views
 {
     // A slider over the waveform of a track, its value the position in seconds: in bars around a line through the middle,
     // in the played brush up to the value. Until there is a waveform, and where there is none, a line with a knob at the
-    // value. Its theme is in Styles.axaml, a track as large as the slider that seeks to wherever it's clicked or dragged.
-    // Left to right only, like the waveform.
+    // value. Over it, with a steady beat grid, a line where each bar of the music starts. Its theme is in Styles.axaml, a
+    // track as large as the slider that seeks to wherever it's clicked or dragged. Left to right only, like the waveform.
     internal sealed class WaveformSlider : Slider
     {
         public static readonly StyledProperty<Waveform?> WaveformProperty = AvaloniaProperty.Register<WaveformSlider, Waveform?>(nameof(Waveform));
         public static readonly StyledProperty<IBrush?> PlayedBrushProperty = AvaloniaProperty.Register<WaveformSlider, IBrush?>(nameof(PlayedBrush));
         public static readonly StyledProperty<IBrush?> UnplayedBrushProperty = AvaloniaProperty.Register<WaveformSlider, IBrush?>(nameof(UnplayedBrush));
+        public static readonly StyledProperty<BeatGrid?> BeatGridProperty = AvaloniaProperty.Register<WaveformSlider, BeatGrid?>(nameof(BeatGrid));
+        public static readonly StyledProperty<IBrush?> BarLineBrushProperty = AvaloniaProperty.Register<WaveformSlider, IBrush?>(nameof(BarLineBrush));
 
         // In device-independent pixels, each made whole pixels on the screen so that the bars are sharp at any scaling: 2
         // wide, 1 apart.
@@ -23,15 +27,23 @@ namespace Lalamachine.Desktop.Views
         // Silence still shows where the track is. Even heights, so that bars are centered on whole pixels too.
         private const double LineHeight = 2;
         private const double KnobRadius = 6;
+        // The bars of the music, as lines across the slider: 1 wide, at every bar, or at every 4th, 16th or 64th when they'd
+        // be closer than this. A track of 6 minutes at 128 BPM has 192 bars, every 4th on a slider of 1200.
+        private const double BarLineWidth = 1;
+        private const double MinBarLineGap = 12;
+        private static readonly int[] BarLineEvery = [1, 4, 16, 64];
 
         // Drawn again only when what they show, the size or the scaling changes, not as the value goes on.
         private StreamGeometry? _bars;
         private Size _barsSize;
         private double _barsScaling;
+        private StreamGeometry? _barLines;
+        private Size _barLinesSize;
+        private double _barLinesScaling;
 
         static WaveformSlider()
         {
-            AffectsRender<WaveformSlider>(ValueProperty, MinimumProperty, MaximumProperty, WaveformProperty, PlayedBrushProperty, UnplayedBrushProperty);
+            AffectsRender<WaveformSlider>(ValueProperty, MinimumProperty, MaximumProperty, WaveformProperty, PlayedBrushProperty, UnplayedBrushProperty, BeatGridProperty, BarLineBrushProperty);
         }
 
         public Waveform? Waveform
@@ -50,6 +62,19 @@ namespace Lalamachine.Desktop.Views
         {
             get => GetValue(UnplayedBrushProperty);
             set => SetValue(UnplayedBrushProperty, value);
+        }
+
+        // Of the track, for its bars. Null for no lines.
+        public BeatGrid? BeatGrid
+        {
+            get => GetValue(BeatGridProperty);
+            set => SetValue(BeatGridProperty, value);
+        }
+
+        public IBrush? BarLineBrush
+        {
+            get => GetValue(BarLineBrushProperty);
+            set => SetValue(BarLineBrushProperty, value);
         }
 
         public override void Render(DrawingContext context)
@@ -73,6 +98,10 @@ namespace Lalamachine.Desktop.Views
             {
                 context.DrawGeometry(UnplayedBrush, null, bars);
             }
+            if (BarLines(size, scaling) is { } barLines)
+            {
+                context.DrawGeometry(BarLineBrush, null, barLines);
+            }
             if (Waveform is null)
             {
                 // All of it inside the slider, at either end too.
@@ -87,6 +116,10 @@ namespace Lalamachine.Desktop.Views
             if (change.Property == WaveformProperty || change.Property == MinimumProperty || change.Property == MaximumProperty)
             {
                 _bars = null;
+            }
+            if (change.Property == BeatGridProperty || change.Property == MinimumProperty || change.Property == MaximumProperty)
+            {
+                _barLines = null;
             }
         }
 
@@ -129,6 +162,38 @@ namespace Lalamachine.Desktop.Views
             _bars = geometry;
             _barsSize = size;
             _barsScaling = scaling;
+            return geometry;
+        }
+
+        // Null without a grid.
+        private StreamGeometry? BarLines(Size size, double scaling)
+        {
+            var range = Maximum - Minimum;
+            if (BeatGrid is not { } grid || range <= 0)
+            {
+                return null;
+            }
+            if (_barLines is not null && _barLinesSize == size && _barLinesScaling == scaling)
+            {
+                return _barLines;
+            }
+
+            // In pixels of the screen, like the waveform's bars.
+            var pixelsPerSecond = size.Width * scaling / range;
+            var lineWidth = Math.Max(1, Math.Round(BarLineWidth * scaling, MidpointRounding.AwayFromZero));
+            var every = BarLineEvery.FirstOrDefault(bars => bars * grid.BarSeconds * pixelsPerSecond >= MinBarLineGap * scaling, BarLineEvery[^1]);
+            var geometry = new StreamGeometry();
+            using (var figures = geometry.Open())
+            {
+                foreach (var seconds in grid.Bars(Maximum, every).Where(seconds => seconds >= Minimum))
+                {
+                    var x = Math.Round(((seconds - Minimum) * pixelsPerSecond) - (lineWidth / 2));
+                    AddRectangle(figures, new Rect(x, 0, lineWidth, size.Height * scaling), scaling);
+                }
+            }
+            _barLines = geometry;
+            _barLinesSize = size;
+            _barLinesScaling = scaling;
             return geometry;
         }
 

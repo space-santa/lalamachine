@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace LibLala.Audio
 {
@@ -62,6 +63,35 @@ namespace LibLala.Audio
         // The bar after the last beat of the music, counted the same. A last hit on the first beat of a bar ends the music
         // right there.
         internal int MusicEndBar => (int)Math.Ceiling((MusicEnd - (BeatSeconds / 4) - FirstDownbeat) / BarSeconds);
+
+        // In seconds, the first beat of every so many bars from the start to a time, to see them along the track: counted
+        // from the bar the music starts in, the bars before it too. Before the end of an intro with a grid of its own, the
+        // intro's, counted from its music's start.
+        public IReadOnlyList<double> Bars(double until, int every)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(every);
+            if (Intro is not { } intro)
+            {
+                return BarsFrom(0, until, every);
+            }
+            var introEnd = Math.Min(until, IntroEnd);
+            return [.. intro.BarsFrom(0, introEnd, every), .. BarsFrom(introEnd, until, every)];
+        }
+
+        private List<double> BarsFrom(double from, double until, int every)
+        {
+            var bars = new List<double>();
+            // The first that the counting gets to at or after the start: one of the first that many bars.
+            for (var bar = ((MusicStartBar % every) + every) % every; FirstDownbeat + (bar * BarSeconds) < until; bar += every)
+            {
+                var seconds = FirstDownbeat + (bar * BarSeconds);
+                if (seconds >= from)
+                {
+                    bars.Add(seconds);
+                }
+            }
+            return bars;
+        }
 
         // The beats of the track can be matched to another's by this grid.
         public bool IsSteady => IsSteadyOf(DeviationMs, BeatCount);
