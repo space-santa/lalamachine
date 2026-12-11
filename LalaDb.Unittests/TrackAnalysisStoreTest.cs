@@ -283,7 +283,7 @@ namespace LalaDb.Unittests
                 context.SaveChanges();
             }
 
-            Assert.That(_store.TracksToAnalyze().Select(t => (t.Path, t.NeedsGrid, t.Earlier)), Is.EqualTo(new[] { (path, true, (BeatGrid?)null) }));
+            Assert.That(_store.TracksToAnalyze().Select(t => (t.Path, t.NeedsGrid)), Is.EqualTo(new[] { (path, true) }));
             Assert.That(_store.FindGrid(path), Is.EqualTo(Grid));
         }
 
@@ -298,7 +298,7 @@ namespace LalaDb.Unittests
                 context.SaveChanges();
             }
 
-            Assert.That(_store.TracksToAnalyze().Single().Earlier, Is.Null);
+            Assert.That(_store.TracksToAnalyze().Single().NeedsGrid, Is.True);
         }
 
         [Test]
@@ -312,7 +312,7 @@ namespace LalaDb.Unittests
                 context.SaveChanges();
             }
 
-            Assert.That(_store.TracksToAnalyze().Select(t => (t.Path, t.Earlier)), Is.EqualTo(new[] { (path, (BeatGrid?)null) }));
+            Assert.That(_store.TracksToAnalyze().Select(t => (t.Path, t.NeedsGrid)), Is.EqualTo(new[] { (path, true) }));
             Assert.That(_store.FindGrid(path), Is.Null);
         }
 

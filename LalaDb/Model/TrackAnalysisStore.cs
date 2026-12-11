@@ -22,10 +22,9 @@ namespace LalaDb.Model
         }
     }
 
-    // A track and what to look for in it: the beats, the key, the waveform, or more of them. With the grid that an earlier
-    // version of the analysis found, when this one finds the same unless it may change: see BeatGridAnalyzer.MayChange.
-    // With what its tags have for a key, also when that isn't one, to show when none is found.
-    public sealed record TrackToAnalyze(string Path, FileStamp Stamp, int TaggedBeatsPerMinute, bool NeedsGrid, bool NeedsKey, bool NeedsWaveform, BeatGrid? Earlier = null, string TaggedKey = "");
+    // A track and what to look for in it: the beats, the key, the waveform, or more of them. With what its tags have for a
+    // key, also when that isn't one, to show when none is found.
+    public sealed record TrackToAnalyze(string Path, FileStamp Stamp, int TaggedBeatsPerMinute, bool NeedsGrid, bool NeedsKey, bool NeedsWaveform, string TaggedKey = "");
 
     // The analyses and waveforms of the tracks, by path. Each call has its own context, so it can be used from any thread.
     public class TrackAnalysisStore
@@ -73,15 +72,10 @@ namespace LalaDb.Model
                 }
                 var needsGrid = analysis is null || !BeatGridAnalyzer.IsCurrent(analysis.AnalyzerVersion);
                 var needsKey = !new InitialKey(track.InitialKey ?? "").IsCamelot && analysis?.KeyAnalyzerVersion != KeyAnalyzer.Version;
-                var earlier = needsGrid
-                    && analysis is not null
-                    && BeatGridAnalyzer.IsCurrentUnlessChanged(analysis.AnalyzerVersion)
-                    ? GridOf(analysis)
-                    : null;
                 var needsWaveform = !waveforms.TryGetValue(track.Path, out var waveformStamp) || waveformStamp != stamp;
                 if (needsGrid || needsKey || needsWaveform)
                 {
-                    toAnalyze.Add(new TrackToAnalyze(track.Path, stamp, track.BeatsPerMinute, needsGrid, needsKey, needsWaveform, earlier, track.InitialKey ?? ""));
+                    toAnalyze.Add(new TrackToAnalyze(track.Path, stamp, track.BeatsPerMinute, needsGrid, needsKey, needsWaveform, track.InitialKey ?? ""));
                 }
             }
             return toAnalyze;

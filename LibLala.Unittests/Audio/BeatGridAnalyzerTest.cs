@@ -76,8 +76,7 @@ namespace LibLala.Unittests.Audio
             Assert.That(BeatGridAnalyzer.IsPlayable(version), Is.EqualTo(isPlayable));
         }
 
-        // Version 6 may move the beats of any track onto its kicks, which its grid doesn't show: what a version before found
-        // isn't what it finds. The tempo that shows for a track without a tagged one is what version 3 found and those after.
+        // The tempo that shows for a track without a tagged one is what version 3 found and those after.
         [TestCase(5, true)]
         [TestCase(4, true)]
         [TestCase(3, true)]
@@ -85,9 +84,8 @@ namespace LibLala.Unittests.Audio
         [TestCase(1, false)]
         [TestCase(6, true)]
         [TestCase(7, false)]
-        public void WhatAVersionBeforeFound_IsFoundAgain_WithTheTempoOfVersion3On(int version, bool hasCurrentTempo)
+        public void TheTempoThatAVersionBeforeFound_IsShown_FromVersion3On(int version, bool hasCurrentTempo)
         {
-            Assert.That(BeatGridAnalyzer.IsCurrentUnlessChanged(version), Is.False);
             Assert.That(BeatGridAnalyzer.HasCurrentTempo(version), Is.EqualTo(hasCurrentTempo));
         }
 
@@ -95,26 +93,11 @@ namespace LibLala.Unittests.Audio
         [TestCase(30.25, 2, true)]
         [TestCase(30.25, 30, false)]
         [TestCase(28.3, 2, false)]
-        public void AGrid_MayChange_WhenItsSteadyMusicStarts16BarsInOrLater(double musicStart, double deviationMs, bool mayChange)
+        public void AnIntro_IsLookedFor_WhenSteadyMusicStarts16BarsInOrLater(double musicStart, double deviationMs, bool mayHaveIntro)
         {
             var grid = new BeatGrid(128, 0.25, deviationMs, 256, 0.25, musicStart, 119);
 
-            Assert.That(BeatGridAnalyzer.MayChange(grid, []), Is.EqualTo(mayChange));
-        }
-
-        [Test]
-        public void CuesMayMoveTheBeats_OnlyWhenMostOfThemAreOffTheBeats()
-        {
-            var beat = 60 / 128.0;
-            var grid = new BeatGrid(128, 0.25, 1, 256, 0.25, 0.25, 119);
-            double[] onTheBeats = [0.25 + (4 * beat) + 0.045, 0.25 + (36 * beat) + 0.045, 0.25 + (68 * beat) + 0.045];
-            double[] onTheOffBeats = [.. onTheBeats.Select(cue => cue + (beat / 2))];
-
-            Assert.That(BeatGridAnalyzer.CuesMayMove(grid, onTheBeats), Is.False);
-            Assert.That(BeatGridAnalyzer.CuesMayMove(grid, onTheOffBeats), Is.True);
-            Assert.That(BeatGridAnalyzer.CuesMayMove(grid, [onTheOffBeats[0], onTheBeats[1], onTheBeats[2]]), Is.False);
-            Assert.That(BeatGridAnalyzer.CuesMayMove(grid, [onTheOffBeats[0]]), Is.False, "one cue alone");
-            Assert.That(BeatGridAnalyzer.CuesMayMove(grid, []), Is.False);
+            Assert.That(BeatGridAnalyzer.MayHaveIntro(grid), Is.EqualTo(mayHaveIntro));
         }
 
         // On the first beat of bars, a little late, like Mixed In Key's: on the kick, or that many beats after it.

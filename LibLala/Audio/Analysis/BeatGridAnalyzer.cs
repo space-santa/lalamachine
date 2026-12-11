@@ -14,9 +14,6 @@ namespace LibLala.Audio.Analysis
         // of a track without a tagged one in another way, version 4 moves the beats where Mixed In Key's cues say, version
         // 5 finds a grid of its own for an intro, version 6 moves the beats onto a kick by how its pitch falls.
         private const int PlayableSinceVersion = 2;
-        // What a version from this one on found is what this version finds unless it may change: see MayChange. Version 6
-        // may move the beats of any track onto its kicks, which its grid doesn't show.
-        private const int SameUnlessChangedSinceVersion = 6;
         // The tempo that a version from this one on found in a track without a tagged one is the tempo this version finds.
         private const int SameTempoSinceVersion = 3;
 
@@ -95,23 +92,8 @@ namespace LibLala.Audio.Analysis
         // Whether a grid that a version of the analysis found is good to play by, until the track is analyzed again.
         public static bool IsPlayable(int version) => version is >= PlayableSinceVersion and <= Version;
 
-        // Whether what a version found is what this one finds, unless it may change: see MayChange.
-        public static bool IsCurrentUnlessChanged(int version) => version >= SameUnlessChangedSinceVersion && version < Version;
-
         // Whether the tempo that a version found in a track without a tagged one is the tempo this one finds.
         public static bool HasCurrentTempo(int version) => version is >= SameTempoSinceVersion and <= Version;
-
-        // Whether this version may find another grid than the one a version before found, see IsCurrentUnlessChanged: when
-        // the cues may move its beats, or there may be an intro with a grid of its own. When not, the grid is what this
-        // version finds in the track.
-        public static bool MayChange(BeatGrid grid, IReadOnlyList<double> cueSeconds)
-        {
-            ArgumentNullException.ThrowIfNull(grid);
-            ArgumentNullException.ThrowIfNull(cueSeconds);
-            return CuesMayMove(grid, cueSeconds) || MayHaveIntro(grid);
-        }
-
-        internal static bool CuesMayMove(BeatGrid grid, IReadOnlyList<double> cueSeconds) => CueQuarter(cueSeconds, grid.FirstBeat, grid.BeatSeconds) is not (null or 0);
 
         // Whether the part before the music is looked at for an intro: only before steady beats, to mix in with.
         internal static bool MayHaveIntro(BeatGrid grid) => grid.IsSteady && grid.MusicStartBar >= IntroBars;
